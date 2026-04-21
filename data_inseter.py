@@ -15,10 +15,15 @@ flatno = 100
 a = int(input("Enter the number of records to insert: "))
 
 for i in range(a):
+    # improve logging of the user input
     b = input("Phone number: ")
+    print(f"The phone number entered is {b}")
     c = input("Username: ")
+    print(f"The username entered is {c}")
     d = input("Password: ")
+    print(f"The password entered is {d}")
     e = input("Vehicle count: ")
+    print(f"The vehicle count entered is {e}")
 
     # 3. Write the SQL Insert query for residants
     query = """

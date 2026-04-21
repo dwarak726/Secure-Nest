@@ -34,6 +34,7 @@ def detect_vehicle(image):
             # Check for vehicles: car (2), motorbike (3), bicycle (1), truck (7)
             if confidence > 0.5 and class_id in [1, 2, 3, 7]:  # 1 = bicycle, 2 = car, 3 = motorbike, 7 = truck
                 vehicle_detected = True
+                print(f"Vehicle detected with confidence: {confidence}")
                 break
 
     return vehicle_detected
