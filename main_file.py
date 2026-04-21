@@ -7,6 +7,7 @@ import firebase_admin
 from firebase_admin import credentials, db
 import serial
 import time
+import threading
 
 import car_detection as car_d
 
@@ -59,8 +60,28 @@ def check_visited_status_for_all():
         print(f"Error fetching data: {e}")
         return False
 
+def firebase_polling_thread():
+    while True:
+        try:
+            if check_visited_status_for_all():
+                print('Outside access has been granted')
+                # opendoor(True)
+        except Exception as e:
+            print(f"Firebase polling error: {e}")
+        time.sleep(3)  # Poll every 3 seconds instead of every frame
 
 def core_capture_process(number_plate_file):
+    # Initialize background polling thread
+    poll_thread = threading.Thread(target=firebase_polling_thread, daemon=True)
+    poll_thread.start()
+
+    # Pre-load all initial ML components to avoid latency in the loop
+    print("Pre-loading models and data...")
+    car_d.load_yolo_model()
+    cr.load_registered_plates(number_plate_file)
+    fr.initialize_encodings(r'encoded_pics')
+    print("Pre-loading complete. Starting video capture...")
+
     # Initialize video capture
     cap = cv2.VideoCapture(0)
     
@@ -69,28 +90,23 @@ def core_capture_process(number_plate_file):
         if not ret:
             print("Failed to capture frame")
             break
-        if check_visited_status_for_all():
-            print('Outside access has been granted')
-        #    opendoor(True)
-            continue
-
 
         door = False
 
         # Process the captured frame
         if car_d.detect_vehicle(frame):
             # Call number plate recognition and log to Firebase
-            door = cr.process_frame(frame, number_plate_file)
+            door = cr.process_frame(frame, number_plate_file, 'logs.csv')
         if not door:
             # Call face recognition and log to Firebase
-            door = fr.main(cap)
+            door = fr.main(frame)
 
         # Print the door status
         print("Now Door is ", "Open" if door else "Closed")
         #opendoor(door)
 
         # Exit loop if 'q' is pressed
-        if cv2.waitKey(50) & 0xFF == ord('q'):
+        if cv2.waitKey(1) & 0xFF == ord('q'):
             break
 
     # Release video capture and close all windows
@@ -109,4 +125,5 @@ ocr = PaddleOCR(use_angle_cls=True, lang='en')
 # File paths
 number_plate_file = r'vehicle_numberplates.csv'  # Path to the number plate file 
 # Run the core processing function
-core_capture_process(number_plate_file)
+if __name__ == '__main__':
+    core_capture_process(number_plate_file)

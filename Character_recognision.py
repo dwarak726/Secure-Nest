@@ -14,14 +14,29 @@ def addlog(file_path, text):
     with open(file_path, 'a') as file:
         file.write(f"{current_time} , {text} , \n")
 
+_registered_plates = None
+
+def load_registered_plates(number_plate_file):
+    global _registered_plates
+    if _registered_plates is None:
+        _registered_plates = []
+        try:
+            with open(number_plate_file, 'r') as file1:
+                # Store all plates without newlines and whitespace
+                _registered_plates = [line.strip() for line in file1.readlines() if line.strip()]
+        except Exception as e:
+            print(f"Error loading number plates: {e}")
+    return _registered_plates
+
 def numberplate_registercheck(number_plate_file, text):
     """
     Checks if the recognized text matches any entry in the number plate file.
     """
-    with open(number_plate_file, 'r') as file1:
-        for file_line in file1:
-            if text in file_line:
-                return True
+    plates = load_registered_plates(number_plate_file)
+    for plate in plates:
+        # Match if text is completely part of registered plate or vice-versa
+        if text in plate or plate in text:
+            return True
     return False
 
 def process_frame(frame, number_plate_file, log_file):
