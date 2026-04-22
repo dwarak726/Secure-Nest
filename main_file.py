@@ -98,6 +98,8 @@ def core_capture_process(number_plate_file):
     cv2.destroyAllWindows()
     
 # Firebase Initialization
+while True:
+    print("hi")
 cred = credentials.Certificate(r"C:/Users/dwarak.g/Downloads/project-aac-f5a23-firebase-adminsdk-cjdmf-16dbc41aa2.json")  
 firebase_admin.initialize_app(cred, {
     'databaseURL': 'https://project-aac-f5a23-default-rtdb.firebaseio.com//' 
