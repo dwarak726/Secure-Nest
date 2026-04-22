@@ -15,19 +15,9 @@ def load_known_faces_from_encodings(folder):
             encoding_path = os.path.join(folder, filename)
             face_encoding = np.load(encoding_path)
             known_face_encodings.append(face_encoding)
+            known_face_names.append(os.path.splitext(filename)[0])
+    
     return known_face_encodings, known_face_names
-
-# Global variables for caching and frame tracking
-_known_face_encodings = []
-_known_face_names = []
-_process_this_frame = True
-_encodings_loaded = False
-
-def initialize_encodings(folder):
-    global _known_face_encodings, _known_face_names, _encodings_loaded
-    if not _encodings_loaded:
-        _known_face_encodings, _known_face_names = load_known_faces_from_encodings(folder)
-        _encodings_loaded = True
 
 
 
@@ -43,10 +33,7 @@ def log_recognition(name, csv_file):
 
 def recognize_faces(frame, known_face_encodings, known_face_names):
     """Recognize faces in a given frame."""
-    # Resize frame of video to 1/4 size for faster face recognition processing
-    small_frame = cv2.resize(frame, (0, 0), fx=0.25, fy=0.25)
-    rgb_small_frame = cv2.cvtColor(small_frame, cv2.COLOR_BGR2RGB)
-    
+    rgb_small_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     face_locations = face_recognition.face_locations(rgb_small_frame)
     face_encodings = face_recognition.face_encodings(rgb_small_frame, face_locations)
     
@@ -79,50 +66,41 @@ def draw_face_boxes(frame, face_locations, face_names):
         font = cv2.FONT_HERSHEY_DUPLEX
         cv2.putText(frame, name, (left + 6, bottom - 6), font, 0.5, (255, 255, 255), 1)
 
-def main(frame):
-    global _process_this_frame, _known_face_encodings, _known_face_names
-    
-    # Load known faces (only runs once)
+def main(cap):
+    # Load known faces
     encoded_folder = r'encoded_pics'
-    initialize_encodings(encoded_folder)
+    known_face_encodings, known_face_names = load_known_faces_from_encodings(encoded_folder)
 
+    # Initialize webcam
+    
     # CSV file to log recognized faces
     csv_file = 'logs.csv'
     
-    status_message = ""
-    doorstat = False
+    process_this_frame = True
 
-    # Process every other frame to save time
-    if _process_this_frame:
-        face_locations, face_names = recognize_faces(frame, _known_face_encodings, _known_face_names)
+    ret, frame = cap.read()
+
+    if process_this_frame:
+        face_locations, face_names = recognize_faces(frame, known_face_encodings, known_face_names)
             
+        status_message = ""
+        doorstat=False
         for name in face_names:
             if name != "Unknown":
                 log_recognition(name, csv_file)
                 status_message = f"Recognized: {name} - True"
-                doorstat = True
+                doorstat=True
                 break  # Stop after logging the first recognized name
         
-        # Save results for next frame if skipping
-        main.last_face_locations = face_locations
-        main.last_face_names = face_names
-        main.last_status_message = status_message
-    else:
-        # Use previous results if skipping
-        face_locations = getattr(main, 'last_face_locations', [])
-        face_names = getattr(main, 'last_face_names', [])
-        status_message = getattr(main, 'last_status_message', "")
-        
-    _process_this_frame = not _process_this_frame
+    process_this_frame = not process_this_frame
         
     # Draw face boxes and display the status message
     draw_face_boxes(frame, face_locations, face_names)
     cv2.putText(frame, status_message, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2, cv2.LINE_AA)
 
-    # Show the video feed
+        # Show the video feed
     cv2.imshow('Face Recognition', frame)
-    if status_message:
-        print(status_message)
+    print(status_message)
     
     # Release resources
     return doorstat
